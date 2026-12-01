@@ -1,0 +1,12 @@
+^\.git$
+^\.github$
+^\.gitignore$
+^.*\.Rproj$
+^\.Rproj\.user$
+^README\.md$
+^LICENSE\.md$
+^VALIDATION\.txt$
+^evbtot-manual\.pdf$
+^code$
+^.*\.Rcheck$
+^evbtot_.*\.tar\.gz$

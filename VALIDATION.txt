@@ -1,0 +1,20 @@
+evbtot 0.4.0 -- package validation
+Date: 2026-12-01
+
+Platform: Windows 11 x64 (build 26300)
+R: 4.4.3 (2025-02-28 ucrt)
+Dependencies tested: Matrix 1.7.2, testthat 3.2.3.
+
+R CMD build: successful. The source archive holds only the R package;
+code/ and the repository files are left out by .Rbuildignore.
+R CMD check, including the PDF manual, on that archive: Status OK,
+0 errors, 0 warnings, 0 notes. Help pages, code/documentation
+agreement, examples, and the unit tests in tests/testthat passed. The
+tests check that the fast engines give the same fit as the reference
+engine, and one of them runs the regression demo.
+
+Additional checks:
+- The examples in README.md were run as written on the checked
+  package and printed the values shown there.
+- GitHub Actions ran R CMD check (without the PDF manual) with R 4.6.2
+  on Ubuntu, macOS, and Windows on 2026-11-30: Status OK on all three.

@@ -1,0 +1,15 @@
+bibentry(
+  bibtype = "Unpublished",
+  title = "Empirical Variational Bayes for Tensor Regression, Factorization, and Imputation",
+  author = c(person("Can", "Zhang"), person("Eric F.", "Lock")),
+  year = "2026",
+  note = "Manuscript"
+)
+
+bibentry(
+  bibtype = "Manual",
+  title = "evbtot: Empirical Variational Bayes Tensor-on-Tensor Regression",
+  author = c(person("Can", "Zhang"), person("Eric F.", "Lock")),
+  year = "2026",
+  note = sprintf("R package version %s", meta$Version)
+)

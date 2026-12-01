@@ -1,0 +1,21 @@
+Package: evbtot
+Type: Package
+Title: Empirical Variational Bayes Tensor-on-Tensor Regression
+Version: 0.4.0
+Authors@R: c(
+    person("Can", "Zhang", email = "zhan8639@umn.edu", role = c("aut", "cre")),
+    person("Eric F.", "Lock", role = "aut"))
+Description: Fixed-rank empirical variational Bayes estimation for CP
+    tensor-on-tensor regression, factorization, and imputation, with
+    tournament initialization, fast specialized engines, masked updates on the
+    observed cells for incomplete arrays, rank reduction by backward deletion,
+    an ELBO path over working ranks, and comparison methods (tensor least
+    squares, rank-constrained ridge, CP-ALS, ALS-EM).
+License: GPL (>= 3)
+URL: https://github.com/canzhang37/evbtot
+BugReports: https://github.com/canzhang37/evbtot/issues
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports: stats, utils, parallel, Matrix
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
