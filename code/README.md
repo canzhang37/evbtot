@@ -1,35 +1,53 @@
-# Code for the article
+# Reproducing the article
 
-Scripts for the simulations and applications of Zhang and Lock, "Empirical Variational Bayes for
-Tensor Regression, Factorization, and Imputation". They call the R package at the top of this
-repository: install it first (`R CMD INSTALL .` from the top folder), then run the scripts from there.
+Scripts for Zhang and Lock, "Empirical Variational Bayes for Tensor Regression, Factorization, and
+Imputation". Install the package first (`R CMD INSTALL .` from the top folder, or
+`remotes::install_github("canzhang37/evbtot")`), then run every script from the top folder.
 
-- `functions.R`: data generators and methods shared by the simulation scripts.
-- `sim_main.R`: every method on the simulated data sets of Section 4 (settings R1, R2, R3, F, M and
-  MF, eight SNRs, 100 replicates).
-- `sim_search.R`: backward deletion against a search over ranks 1 to 6 (online Appendix C.3).
-- `sim_time.R`: computing time against the size of the data (online Appendix B.2).
-- `prepare_data.R`: the data sets of the applications, made from the downloaded public files.
-- `app_functions.R`: functions shared by the application scripts.
-- `app_hematology.R`, `app_kinetic.R`, `app_amino.R`: the hematology data (Section 5.1), the kinetic
-  catecholamine regression (Section 5.2), and the amino-acid data (online Appendix D.3).
-- `CollectResults.R`: every number of the article from the result files, with a check for each
-  claim made in words, and the rows of the tables.
-- `figures.R`: the figures.
+## Every number and figure, from the stored results (about a minute)
 
-The simulation and application scripts run one task at a time, `Rscript code/sim_main.R <task> <out
-dir>`, and `Rscript code/sim_main.R merge <out dir>` combines the task files; the number of tasks is
-in the first lines of each script. A task takes seconds to a few hours, so the full runs need a
+```
+Rscript code/CollectResults.R   # every number of the article, with a check for each claim in words
+Rscript code/figures.R          # the figures, written to figures/
+```
+
+## Rerunning the studies
+
+Each script runs one task at a time. Run all tasks, then merge them into the result files:
+
+```
+Rscript code/sim_main.R 1 out        # task 1, written to out/
+Rscript code/sim_main.R merge out    # after all tasks
+```
+
+| Script | Tasks | Result files | In the article |
+|---|---|---|---|
+| `sim_main.R` | 6400 | `sim_main.csv` | Section 4 |
+| `sim_search.R` | 800 | `sim_search.csv` | online Appendix C.3 |
+| `sim_time.R` | 60 | `sim_time.csv` | online Appendix B.2 |
+| `app_hematology.R` | 155 | `hematology*.csv` | Section 5.1, online Appendix D.1 |
+| `app_kinetic.R` | 650 | `kinetic*.csv` | Section 5.2, online Appendix D.2 |
+| `app_amino.R` | 25 | `amino*.csv` | online Appendix D.3 |
+
+Run the `cv` tasks of `app_kinetic.R` before its `ridge` tasks, and `Rscript code/app_amino.R
+reference` before the amino-acid tasks. A task takes seconds to a few hours, so the full runs need a
 cluster, for example with Slurm:
 
 ```
 sbatch --array=1-6400 --wrap 'Rscript code/sim_main.R $SLURM_ARRAY_TASK_ID out'
 ```
 
-`CollectResults.R` and `figures.R` read the merged files from `results/` (or the folder named by
-`EVBTOT_RESULTS`) and take about a minute. The simulation scripts generate their own data. The
-application scripts read the data files that `prepare_data.R` writes to `data/` (or to the folder
-named by `EVBTOT_DATA`): the amino-acid data of Bro (1997) and the kinetic catecholamine data of
-Nikolajsen et al. (2003), both distributed by the chemometrics group of the University of
-Copenhagen, and the hematology data of Rao et al. (2026). Its first lines give the files it needs.
-Result and data files are not part of this repository.
+The files in `results/` were computed on the cluster of the Minnesota Supercomputing Institute
+(R 4.4.2, one core per task).
+
+## Data
+
+The simulations generate their own data. The applications read the three files in `data/`, whose
+sources, terms and contents are in `data/README.md`. `code/prepare_data.R` makes them again from the
+public downloads.
+
+## Functions
+
+The scripts call `evbtot_auto()` (backward deletion from a working rank), `evbtot()` (a fixed rank)
+and `tournament_start()` (the initialization), and the comparison methods `tot_ls()`, `tot_ridge()`,
+`cp_als()` and `cp_als_em()`. For your own data, start with the README at the top of the repository.

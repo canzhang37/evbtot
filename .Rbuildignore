@@ -10,3 +10,5 @@
 ^code$
 ^.*\.Rcheck$
 ^evbtot_.*\.tar\.gz$
+^data$
+^results$

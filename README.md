@@ -110,7 +110,8 @@ ridge regression (`tot_ridge()`), CP-ALS (`cp_als()`), and ALS-EM (`als_em()`, `
 [`evbtot-manual.pdf`](evbtot-manual.pdf). Please report problems and questions as
 [GitHub issues](https://github.com/canzhang37/evbtot/issues).
 
-The folder [`code/`](code) has the scripts of the simulations and applications of the article.
+The folders [`code/`](code), [`data/`](data) and [`results/`](results) hold the scripts, the application data and
+the result files of the article. [`code/README.md`](code/README.md) explains how to reproduce it.
 
 ## Citation
 

@@ -18,3 +18,7 @@ Additional checks:
   package and printed the values shown there.
 - GitHub Actions ran R CMD check (without the PDF manual) with R 4.6.2
   on Ubuntu, macOS, and Windows on 2026-11-30: Status OK on all three.
+- From a copy of the repository, code/CollectResults.R gave every number
+  of the article equal to results/numbers.csv and passed its checks of
+  the claims made in words, code/figures.R drew the six figures, and the
+  three files in data/ loaded with the sizes given in data/README.md.
