@@ -149,9 +149,9 @@ stopifnot(round(c(min(a63), max(a63), min(g63), max(g63)), 1) == c(2.1, 3.2, 1.8
 
 # backward deletion against the oracle fit and against EVB6
 uo <- rm_("AUTO", "ORACLE"); u6 <- rm_("AUTO", "EVB6")
-short <- c(paste("R1", c("0.05", "0.1", "0.25", "0.5", "1")), "R2 0.25", paste("M80", c("0.01", "0.05", "0.1")))
-hi6 <- which(nz(uo > 1.06), arr.ind = TRUE)
-stopifnot(setequal(paste(rownames(uo)[hi6[, 1]], colnames(uo)[hi6[, 2]]), short))   # the only cells more than 6% above the oracle fit
+short <- c(paste("R1", c("0.05", "0.1", "0.25", "0.5", "1")), "R2 0.25", "F 0.01", paste("M80", c("0.01", "0.05", "0.1")))
+hi5 <- which(nz(uo > 1.05), arr.ind = TRUE)
+stopifnot(setequal(paste(rownames(uo)[hi5[, 1]], colnames(uo)[hi5[, 2]]), short))   # the only cells more than 5% above the oracle fit
 for (cl in strsplit(short, " ")) {
   r <- rows_of(cl[1], num(cl[2]))
   stopifnot(mean(k[r, "AUTO"]) < mean(k[r, "ORACLE"]))
