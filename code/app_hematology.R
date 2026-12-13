@@ -1,34 +1,40 @@
-## hematology data (Section 5.1, online Appendix D.1). Each hiding pattern
-## splits the data into folds that hide every eligible unit once: observed
-## entries in 5 and 10 folds (20% and 10%), complete visits in 5 and 10
-## folds (at most one visit of a monkey per fold), 6-month visits in 5 folds
-## (35 folds in all). Every fold is fitted on the rest:
+## hematology data (Section 5.1, online Appendix D.1). The observed entries,
+## and apart from them the complete visits of monkeys with another visit, are
+## split into 10 folds. Fold f of a design hides folds f to f + h - 1
+## (cyclically) and is fitted on the rest: h = 2, 5 and 8 hide 20%, 50% and
+## 80% of the observed entries (one split for the three), and h = 2 hides 20%
+## of the complete visits, at most one visit of a monkey (40 fits in all):
 ##  main  visit mean, LOCF, feature mean, EVBTOT and ALS-EM at ranks
-##        1-12 (5 starts), deletion from 20
+##        1-20 (5 starts), deletion from 20
 ##  cv    EVBTOT and ALS-EM ranks from 5 inner folds of the same kind,
-##        refitted on the fold
-##  del   deletion from working ranks 10 and 30
+##        refitted on the fold (20% designs); partitions 2-5 split the
+##        training visits into other inner folds
+##  del   deletion from working rank 10
 ##  cap   ALS-EM at ranks 2-12 and deletion from 20 with 30000 iterations
-##        in the five-fold patterns (online Appendix D.1)
-#Rscript code/app_hematology.R <task 1-155> [out dir]    then    Rscript code/app_hematology.R merge [out dir]
+#Rscript code/app_hematology.R <task 1-180> [out dir]    then    Rscript code/app_hematology.R merge [out dir]
 
 source("code/app_functions.R")
-MAX_ITER <- 3000L; CAP <- 30000L; RANKS <- 1:12; INNER <- 5L
-designs <- data.frame(pattern = c("cells", "cells", "visits", "visits", "month6"), K = c(5L, 10L, 5L, 10L, 5L))
-grid <- do.call(rbind, lapply(1:5, function(p) data.frame(p = p, pattern = designs$pattern[p], K = designs$K[p], fold = seq_len(designs$K[p]))))
-tasks <- rbind(cbind(kind = "main", grid, wr = 20L), cbind(kind = "cv", grid, wr = NA),
-               cbind(kind = "del", grid, wr = 10L), cbind(kind = "del", grid, wr = 30L), cbind(kind = "cap", grid[grid$K == 5, ], wr = 20L))
+MAX_ITER <- 3000L; CAP <- 30000L; RANKS <- 1:20; INNER <- 5L
+# seed of the split; 74001000 leaves the one-visit monkey without training
+# entries in an 80% fit, so the entries take the next seed
+designs <- data.frame(pattern = c("cells", "cells", "cells", "visits"), K = 10L, h = c(2L, 5L, 8L, 2L),
+                      seed = c(74001001L, 74001001L, 74001001L, 74002000L))
+grid <- do.call(rbind, lapply(1:4, function(p) data.frame(p = p, pattern = designs$pattern[p], K = designs$K[p], h = designs$h[p],
+                                                          seed = designs$seed[p], fold = seq_len(designs$K[p]))))
+tasks <- rbind(cbind(kind = "main", grid, wr = 20L, part = 1L), cbind(kind = "cv", grid[grid$h == 2, ], wr = NA, part = 1L),
+               merge(cbind(kind = "cv", grid[grid$pattern == "visits", ], wr = NA), data.frame(part = 2:5)),
+               cbind(kind = "del", grid, wr = 10L, part = 1L), cbind(kind = "cap", grid, wr = 20L, part = 1L))
 
 run_task <- function(i, out) {
   q <- tasks[i, ]; ir <- load_irondef()
-  hidden <- fold_masks(ir$native, q$pattern, q$K, 74000000L + 1000L * q$p)[[q$fold]]
+  hidden <- fold_masks(ir$native, q$pattern, q$K, q$seed, q$h)[[q$fold]]
   train <- ir$native & !hidden
   sz <- standardize(ir$Y, train); Z <- sz$Z
   Zt <- Z; Zt[!train] <- NA
   idx <- which(hidden)
   rows <- list()
   # sums of squares kept with the error, so a pattern's folds can be pooled
-  add <- function(..., est) rows[[length(rows) + 1]] <<- data.frame(pattern = q$pattern, K = q$K, fold = q$fold, ...,
+  add <- function(..., est) rows[[length(rows) + 1]] <<- data.frame(pattern = q$pattern, K = q$K, h = q$h, fold = q$fold, ...,
     rse_hidden = rse(Z, est, idx), sse = sum((Z[idx] - est[idx])^2), sst = sum(Z[idx]^2))
   seeds <- function(R) 75000000L + 100000L * q$p + 1000L * q$fold + 10L * R + 1:5
 
@@ -61,7 +67,7 @@ run_task <- function(i, out) {
   }
   if (q$kind == "cv") {
     inner <- list()
-    vm <- fold_masks(train, q$pattern, INNER, 77000000L + 1000L * q$p + 10L * q$fold)
+    vm <- fold_masks(train, q$pattern, INNER, 77000000L + 1000000L * (q$part - 1L) + 1000L * q$p + 10L * q$fold)
     for (k in seq_len(INNER)) {
       itr <- train & !vm[[k]]
       Zi <- standardize(ir$Y, itr)$Z; Zit <- Zi; Zit[!itr] <- NA
@@ -78,10 +84,10 @@ run_task <- function(i, out) {
     Ra <- pick("ALS-EM"); X <- identity_design(dim(Z)[1])
     al <- alsem_starts(Zt, train, Ra, lapply(seeds(Ra), function(s) tournament_start(X, Zt, Ra, obs_mask = train, seed = s)), MAX_ITER)
     for (j in seq_len(nrow(inner)))
-      rows[[length(rows) + 1]] <- data.frame(pattern = q$pattern, K = q$K, fold = q$fold, stage = "inner", split = inner$split[j],
-                                             method = inner$method[j], rank = inner$rank[j], rse_hidden = inner$rse[j], sse = NA, sst = NA)
-    add(stage = "outer", split = NA, method = "EVBTOT", rank = Re, est = array(ev$fit$B_hat, dim(Z)))
-    add(stage = "outer", split = NA, method = "ALS-EM", rank = Ra, est = array(al$fit$B_hat, dim(Z)))
+      rows[[length(rows) + 1]] <- data.frame(pattern = q$pattern, K = q$K, h = q$h, fold = q$fold, partition = q$part, stage = "inner",
+                                             split = inner$split[j], method = inner$method[j], rank = inner$rank[j], rse_hidden = inner$rse[j], sse = NA, sst = NA)
+    add(partition = q$part, stage = "outer", split = NA, method = "EVBTOT", rank = Re, est = array(ev$fit$B_hat, dim(Z)))
+    add(partition = q$part, stage = "outer", split = NA, method = "ALS-EM", rank = Ra, est = array(al$fit$B_hat, dim(Z)))
   }
   write.csv(cbind(kind = q$kind, do.call(rbind, rows)), file.path(out, sprintf("task_%03d.csv", i)), row.names = FALSE)
 }

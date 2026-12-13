@@ -75,15 +75,15 @@ amino_als_deg_min,-0.91212595634783
 amino_als_cor_min,0.041125165633257
 amino_rank3_obs_rse,0.000295459701652712
 amino_del10_elbo_gain,18772.33939271001
-irondef_v20_evb_below_to,4
 irondef_alsem_worse_from,2
-irondef_v20_als_ratio_min,2.622206733684194
-irondef_v20_als_ratio_max,8.130080945127913
-irondef_m6_als_ratio_min,6.5605475151671415
-irondef_m6_als_ratio_max,16.82799329448563
-irondef_auto_rse_visits 5,1.1579963962180737
-irondef_auto_rse_cells 5,0.2903545071280183
-irondef_auto_rse_month6 5,0.8466536663099661
+irondef_v20_als_ratio_min,5.956706363827113
+irondef_v20_als_ratio_max,11.37496107698607
+irondef_c50_als_ratio_min,2.5960004540722963
+irondef_c50_als_ratio_max,5.42638396804403
+irondef_auto_rse_visits 2,1.1454777035367785
+irondef_auto_rse_cells 2,0.26908570631798456
+irondef_auto_rse_cells 5,0.4725973253049433
+irondef_auto_rse_cells 8,0.7789325168461514
 kin_auto_smse,0.008313675040153998
 kin_ridgefull,0.009249317902461581
 kin_evb_min,0.008271017110662303
@@ -116,20 +116,21 @@ scale_slope_EVB_R2_P,0.6938395575902057
 scale_slope_ALS_R2_P,0.6388824429568324
 kin_purity_auto_min,0.99904719495523
 kin_purity_ridge_max,0.929492250440729
-irondef_del_elbo_gap_min,222.96785798566998
-irondef_del_elbo_gap_max,532.3542893477397
-irondef_fixed_kept_max,7
-irondef_conv_evb,178
-irondef_conv_als,29
-irondef_conv_als_r12,25
-irondef_conv_del,13
-irondef_cap_als_v20_min,7.085678482528444
-irondef_cap_als_v20_max,44.343038880726624
-irondef_cap_als_m6_min,9.677553266283091
-irondef_cap_als_m6_max,53.88940945660009
-irondef_cap_del_v20,1.3391477942312855
-irondef_del10_elbo_gap_min,116.63597263192969
-irondef_del10_elbo_gap_max,246.52120705014022
+irondef_bestfit_evb50,0.4856452245638671
+irondef_bestfit_als50,0.506877346273006
+irondef_bestfit_evb80,0.8082181495434314
+irondef_bestfit_als80,0.838184293281623
+irondef_conv_evb,800
+irondef_conv_als,140
+irondef_conv_del,38
+irondef_conv_als_to12,64
+irondef_conv_als_r12,61
+irondef_conv_als_above12_c80,76
+irondef_cap_del_v20,1.0947296849795993
+irondef_part_evb_min,0.8324774648588971
+irondef_part_evb_max,0.85468213651481
+irondef_part_als_min,0.8614590915459381
+irondef_part_als_max,1.3752447691184673
 kin_ridgefull_diff,0.09356428623075828
 kin_ridgefull_diff_se,0.054568231024917896
 kin_npls_diff,0.041284124281465356

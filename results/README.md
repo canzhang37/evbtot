@@ -15,10 +15,11 @@ largest amplitude and `selected_rank` the components that backward deletion kept
 - amino_fixed.csv, amino_auto.csv, amino_rank10_loadings.csv (code/app_amino.R): fixed ranks 1-10,
   deletion from working ranks 10, 20 and 30, and the loadings of the rank-10 fits.
 - hematology.csv, hematology_cv.csv, hematology_del.csv, hematology_cap.csv (code/app_hematology.R):
-  errors on the hidden entries of each fold (never the measurements themselves), with their sums of
-  squares so that the folds of a pattern can be pooled: the fixed ranks, the baselines and deletion
-  from 20; the ranks chosen by inner folds; deletion from 10 and 30; ALS-EM at ranks 2-12 and
-  deletion from 20 with a cap of 30000 iterations.
+  errors on the hidden entries of each fit (never the measurements themselves), with their sums of
+  squares so that the fits of a pattern can be pooled: the fixed ranks 1-20, the baselines and
+  deletion from 20; the ranks chosen from 1-20 by inner folds (`partition` 1, and 2-5 for four other
+  partitions of the training visits); deletion from 10; ALS-EM at ranks 2-12 and deletion from 20
+  with a cap of 30000 iterations.
 - kinetic_fit.csv, kinetic_cv.csv, kinetic_auto.csv, kinetic_npls.csv, kinetic_comp.csv,
   kinetic_components_loadings.csv (code/app_kinetic.R): the fixed ranks, the inner folds, deletion,
   N-PLS, and the components of the fits to all 49 measurements.

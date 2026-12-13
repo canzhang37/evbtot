@@ -14,13 +14,13 @@ since <- function(t0) proc.time()[[3]] - t0
 
 ## missing entries: masked EVBTOT from several tournament starts (largest
 ## observed-data ELBO), ALS-EM from the same starts (smallest loss)
-evb_starts <- function(Y, mask, R, seeds, max_iter) {
+evb_starts <- function(Y, mask, R, seeds, max_iter, ...) {
   X <- identity_design(dim(Y)[1]); best <- NULL; starts <- list(); tab <- list()
   for (s in seq_along(seeds)) {
     starts[[s]] <- tournament_start(X, Y, R, obs_mask = mask, seed = seeds[s])
     t0 <- proc.time()[[3]]
     m <- suppressWarnings(evbtot(X, Y, R, init = starts[[s]], obs_mask = mask, masked = TRUE, eb_freeze = EB_FREEZE,
-                                 max_iter = max_iter, tol = TOL))
+                                 max_iter = max_iter, tol = TOL, ...))
     tab[[s]] <- data.frame(start = s, score = m$obs_elbo, iterations = m$iterations, converged = m$converged, sec = since(t0))
     if (is.null(best) || m$obs_elbo > best$fit$obs_elbo) best <- list(fit = m, start = s)
   }
@@ -38,12 +38,13 @@ alsem_starts <- function(Y, mask, R, starts, max_em) {
   }
   list(fit = best$fit, start = best$start, score = -best$loss, table = do.call(rbind, tab))
 }
-# deletion from working rank R; seed: tournament start, seed + 50000: revival
-evb_auto <- function(Y, mask, R, seed, max_iter) {
+# deletion from working rank R; seed: tournament start, seed + 50000: revival;
+# ... more settings of evbtot() or evbtot_auto(), e.g. first_stage = 0
+evb_auto <- function(Y, mask, R, seed, max_iter, ...) {
   X <- identity_design(dim(Y)[1])
   st <- tournament_start(X, Y, R, obs_mask = mask, seed = seed)
   t0 <- proc.time()[[3]]
-  f <- suppressWarnings(evbtot_auto(X, Y, R, obs_mask = mask, init = st, max_iter = max_iter, seed = seed + 50000L))
+  f <- suppressWarnings(evbtot_auto(X, Y, R, obs_mask = mask, init = st, max_iter = max_iter, seed = seed + 50000L, ...))
   list(fit = f, sec = since(t0))
 }
 
@@ -98,10 +99,11 @@ load_irondef <- function() {
   list(Y = Y, native = !is.na(Y))
 }
 shuffle <- function(x) x[sample.int(length(x))]
-# K masks that hide every eligible unit once: observed entries; complete
-# visits of monkeys with another visit (one per monkey per mask); or the
-# 6-month visit of monkeys with every earlier visit
-fold_masks <- function(native, pattern, K, seed) {
+# K folds that hold every eligible unit once: observed entries; complete
+# visits of monkeys with another visit (one per monkey in any h neighbouring
+# folds); or the 6-month visit of monkeys with every earlier visit.
+# Mask k hides folds k, ..., k + h - 1 (cyclically), so each unit h times
+fold_masks <- function(native, pattern, K, seed, h = 1L) {
   set.seed(seed)
   d <- dim(native); last <- d[2]
   seen <- apply(native, c(1, 2), any); full <- apply(native, c(1, 2), all)
@@ -115,7 +117,7 @@ fold_masks <- function(native, pattern, K, seed) {
       for (i in shuffle(which(rowSums(full) >= 1 & rowSums(seen) >= 2))) {
         used <- integer(0)
         for (t in shuffle(which(full[i, ]))) {
-          free <- setdiff(seq_len(K), used)
+          free <- setdiff(seq_len(K), unlist(lapply(used, function(u) (u + (1 - h):(h - 1) - 1) %% K + 1)))
           k <- shuffle(free[size[free] == min(size[free])])[1]   # the smallest masks first
           vis[[k]][i, t] <- TRUE; size[k] <- size[k] + 1L; used <- c(used, k)
         }
@@ -127,6 +129,7 @@ fold_masks <- function(native, pattern, K, seed) {
     }
     masks <- lapply(vis, function(v) array(as.vector(v), d) & native)
   }
+  masks <- lapply(seq_len(K), function(k) Reduce(`|`, masks[(k + seq_len(h) - 2) %% K + 1]))
   # every monkey, visit and index keeps some training entries
   for (m in masks) stopifnot(all(vapply(seq_along(d), function(j) all(apply(native & !m, j, any)), logical(1))))
   masks

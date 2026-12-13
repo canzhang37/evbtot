@@ -271,8 +271,8 @@ put("amino_del10_elbo_gain", gain10)
 stopifnot(floor(gain10) == 18772, sum(ar$rank == 10) == 5, as.logical(ar$converged[ar$rank == 10]), ev["10", "eff_rank"] == 4)
 
 h <- rd("hematology.csv")
-h$cond <- paste(h$pattern, h$K)
-# the error of a pattern pooled over its folds, so every hidden entry counts once
+h$cond <- paste(h$pattern, h$h)
+# the error of a pattern pooled over its ten fits, so every hidden entry counts as often as it is hidden
 pool <- function(z) sum(z$sse) / sum(z$sst)
 by_pool <- function(z, g) vapply(split(z, fac(g)), pool, numeric(1))
 fixed <- function(cond, m) {
@@ -281,32 +281,36 @@ fixed <- function(cond, m) {
 }
 hb <- h[is.na(h$rank), ]
 base <- tapply(seq_len(nrow(hb)), list(fac(hb$cond), fac(hb$method)), function(i) pool(hb[i, ]))
-# five folds hide 20%; the 6-month visits in five groups of monkeys
-v20 <- "visits 5"; c20 <- "cells 5"; m6 <- "month6 5"
+# each fit hides 2 of the 10 folds of complete visits, or 2, 5 or 8 of the 10 folds of observed entries
+v20 <- "visits 2"; c20 <- "cells 2"; c50 <- "cells 5"; c80 <- "cells 8"
 e <- fixed(v20, "EVBTOT"); al20 <- fixed(v20, "ALS-EM")
-# whole visits: EVBTOT below the visit mean and LOCF up to rank 4
-put("irondef_v20_evb_below_to", as.integer(min(num(names(e))[e > base[v20, "LOCF"]]) - 1))
-stopifnot(got("irondef_v20_evb_below_to") == 4, e[1:4] < 1, e[["5"]] > 1)
+# whole visits: EVBTOT below the visit mean and LOCF at every rank
+stopifnot(e < 1, e < base[v20, "LOCF"], round(e[["2"]], 2) == 0.77)
 first_bad <- as.integer(min(num(names(al20))[al20 > 1])); put("irondef_alsem_worse_from", first_bad)
 stopifnot(al20[num(names(al20)) >= first_bad] > 1, first_bad == 2)   # from rank 2 on
-e6 <- fixed(m6, "EVBTOT"); a6 <- fixed(m6, "ALS-EM")
 ec <- fixed(c20, "EVBTOT"); ac <- fixed(c20, "ALS-EM")
+e50 <- fixed(c50, "EVBTOT"); a50 <- fixed(c50, "ALS-EM"); a80 <- fixed(c80, "ALS-EM")
 cb <- min(num(names(ac))[ac > 1.05 * ec[names(ac)]])
-mb <- min(num(names(a6))[a6 > 1.05 * e6[names(a6)]])
-# similar at the best ranks, ALS-EM behind at the higher ranks
-stopifnot(abs(min(ac) / min(ec) - 1) < 0.05, abs(min(a6) / min(e6) - 1) < 0.05,
-          ac[num(names(ac)) >= cb] > 1.05 * ec[num(names(ec)) >= cb], a6[num(names(a6)) >= mb] > 1.05 * e6[num(names(e6)) >= mb])
-# ALS-EM's error at ranks 5-12 as a multiple of EVBTOT's, for whole visits and the 6-month visits
-r512 <- as.character(5:12); rv <- al20[r512] / e[r512]; r6 <- a6[r512] / e6[r512]
+# 20% of the entries: similar at the best ranks, ALS-EM behind at the higher ranks; 50% and 80%:
+# ALS-EM above the visit mean at most ranks
+stopifnot(abs(min(ac) / min(ec) - 1) < 0.05, ac[num(names(ac)) >= cb] > 1.05 * ec[num(names(ec)) >= cb],
+          names(ac)[which.min(ac)] == "4", ac[as.character(6:20)] > ac[["5"]], sum(a50 > 1) > 10, sum(a80 > 1) > 10)
+# ALS-EM's error at ranks 5-20 as a multiple of EVBTOT's, for whole visits and 50% of the entries
+r520 <- as.character(5:20); rv <- al20[r520] / e[r520]; r50 <- a50[r520] / e50[r520]
 put("irondef_v20_als_ratio_min", min(rv)); put("irondef_v20_als_ratio_max", max(rv))
-put("irondef_m6_als_ratio_min", min(r6)); put("irondef_m6_als_ratio_max", max(r6))
-stopifnot(round(c(min(rv), max(rv), min(r6), max(r6)), 1) == c(2.6, 8.1, 6.6, 16.8))
+put("irondef_c50_als_ratio_min", min(r50)); put("irondef_c50_als_ratio_max", max(r50))
+stopifnot(round(c(min(rv), max(rv), min(r50), max(r50)), 1) == c(6.0, 11.4, 2.6, 5.4))
+# Discussion: over ranks 1-20 ALS-EM is much further behind for whole visits and for 50% of the
+# entries than for 20% or 80% of them (median error ratio to EVBTOT)
+mr <- sapply(list(al20 / e, ac / ec, a50 / e50, a80 / fixed(c80, "EVBTOT")), median)
+stopifnot(round(mr, 2) == c(8.59, 1.68, 4.39, 1.62))
 ha <- h[h$method == "EVB_AUTO", ]
 auto <- data.frame(rse = by_pool(ha, ha$cond), rank = by1(as.numeric(ha$eff_rank), ha$cond, med))
-for (cc in c(v20, c20, m6)) put(paste0("irondef_auto_rse_", cc), auto[cc, "rse"])
-stopifnot(auto[c20, "rse"] < min(fixed(c20, "EVBTOT")))           # single cells: better than every fixed rank
+for (cc in c(v20, c20, c50, c80)) put(paste0("irondef_auto_rse_", cc), auto[cc, "rse"])
+for (cc in c(c20, c50, c80))
+  stopifnot(auto[cc, "rse"] < min(fixed(cc, "EVBTOT")))       # single entries: better than every fixed rank
 stopifnot(auto[v20, "rse"] > 1)                                  # 20% visits, worse than the visit mean
-stopifnot(round(auto[c20, "rse"], 2) == 0.29)
+stopifnot(round(auto[c(c20, c50, c80), "rse"], 2) == c(0.27, 0.47, 0.78))
 stopifnot(e[num(names(e)) >= 3] > e[["2"]])                          # whole-visit error above rank 2 is higher
 
 ka <- rd("kinetic_auto.csv"); kn <- ka[ka$working_rank == 10, ]
@@ -346,16 +350,19 @@ alld <- c(au$min_conc_cor, ad$min_conc_cor)
 put("amino_del_cor_min", min(alld)); put("amino_del_cor_max", max(alld))
 stopifnot(round(range(alld), 2) == c(0.91, 0.93))
 stopifnot(sum(ad$rank == 10) == 5, sum(ad$rank == 30) == 5)
-hc <- rd("hematology_cv.csv")
-hc <- hc[hc$stage == "outer" & hc$method == "EVBTOT", ]
-hc$cond <- paste(hc$pattern, hc$K)
+# the ranks chosen by inner folds; partitions 2-5 only for the whole visits
+hco <- rd("hematology_cv.csv"); hco <- hco[hco$stage == "outer", ]
+hco$cond <- paste(hco$pattern, hco$h)
+hcv <- hco[hco$cond == v20, ]; hco <- hco[hco$partition == 1, ]
+hc <- hco[hco$method == "EVBTOT", ]
 cvm <- by_pool(hc, hc$cond)
-for (cc in c(v20, m6)) stopifnot(cvm[[cc]] < auto[cc, "rse"])   # whole visits: the CV rank is more accurate
+stopifnot(cvm[[v20]] < auto[v20, "rse"])                         # whole visits: the CV rank is more accurate
 hd <- rd("hematology_del.csv"); hd$working_rank <- hd$rank
 hd <- hd[hd$method == "EVB_AUTO", ]
-hd$cond <- paste(hd$pattern, hd$K)
-# whole visits: deletion keeps more components than any CV rank
-stopifnot(min(as.numeric(ha$eff_rank[ha$cond == v20])) > max(hc$rank[hc$cond == v20]))
+hd$cond <- paste(hd$pattern, hd$h)
+# whole visits: deletion keeps more components than the fit at the CV rank in any fold
+hcf <- merge(hc[hc$cond == v20, c("fold", "rank")], h[h$cond == v20 & h$method == "EVBTOT", c("fold", "rank", "eff_rank")])
+stopifnot(nrow(hcf) == 10, min(as.numeric(ha$eff_rank[ha$cond == v20])) > max(hcf$eff_rank))
 # kinetic: time of the rank chosen by CV, estimated from single-fit times (five inner folds
 # per rank, plus the refit at the chosen rank), against deletion from working rank 10
 tmg <- local({
@@ -419,11 +426,10 @@ szm <- lapply(setNames(nm = AX), function(a) aggregate(cbind(evb_sweep_sec, als_
 slope <- function(y, x) unname(stats::coef(stats::lm(log(y) ~ log(x)))[2L])
 slp <- t(sapply(szm, function(z) c(EVB = slope(z$evb_sweep_sec, z$size), ALS = slope(z$als_sweep_sec, z$size))))
 for (a in AX) for (m in colnames(slp)) put(paste0("scale_slope_", m, "_", a), slp[a, m])
-stopifnot(round(slp[, "EVB"], 2) == c(0.76, 0.75, 0.93, 0.69), range(sz$evb3_iter) == c(9, 131))
+stopifnot(round(slp[, "EVB"], 2) == c(0.76, 0.75, 0.93, 0.69))
 stopifnot(round(range(unlist(lapply(szm[c("R3_N", "R3_Q")], `[[`, "auto_sec")))) == c(436, 5310))
 
 # ---- checks for claims made in words only
-stopifnot(auto$rank >= 16)                                       # deletion keeps most of the 20 components
 stopifnot(kmean[k2, "EVBTOT"] < kmean[k2, "RIDGE"], kmean[k2, "EVBTOT"] < kmean[k2, "ALS"])
 stopifnot(max(kmean[k2, "EVBTOT"]) < got("kin_ridgefull"))
 
@@ -465,69 +471,77 @@ TH <- c(0.001, 0.01, 0.05, 0.1)
 ev2 <- best[best$method == "EVBTOT" & best$rank >= 2, ]
 stopifnot(sapply(TH, function(t) all(sapply(ev2$amplitudes, above, t = t) == 2)))
 
-# the hematology data, errors pooled over the folds of each pattern
-hca <- rd("hematology_cv.csv")
-hca <- hca[hca$stage == "outer" & hca$method == "ALS-EM", ]
-hca$cond <- paste(hca$pattern, hca$K)
+# the hematology data, errors pooled over the ten fits of each pattern
+hca <- hco[hco$method == "ALS-EM", ]
 cva <- by_pool(hca, hca$cond)
-CB <- c(v20, c20, m6)
+CB <- c(v20, c20, c50, c80)
 stopifnot(abs(base[CB, "visit mean"] - 1) <= 1e-8 + 1e-5)
-# pooled errors of deletion and of the CV ranks
-stopifnot(round(c(auto[c20, "rse"], cvm[[c20]], cva[[c20]]), 2) == c(0.29, 0.36, 0.46),
-          round(c(cvm[[v20]], cva[[v20]], base[v20, "LOCF"]), 2) == c(0.80, 0.89, 0.98))
-# single entries: EVBTOT's error falls up to rank 6, then levels off
-stopifnot(round(ec[c("1", "6")], 2) == c(0.67, 0.36), !is.unsorted(-ec[as.character(1:6)]),
-          max(abs(ec[num(names(ec)) > 6] - ec[["6"]])) < 0.01)
-# deletion against the fixed-rank fits: a higher ELBO in every fold, while the
-# fixed-rank fits keep at most seven components; whole visits best at rank 2
-h5 <- h[h$K == 5, ]; fx5 <- h5[h5$method == "EVBTOT" & !is.na(h5$rank), ]; au5 <- h5[h5$method == "EVB_AUTO", ]
-gap <- vapply(seq_len(nrow(au5)), function(i) au5$score[i] - max(fx5$score[fx5$cond == au5$cond[i] & fx5$fold == au5$fold[i]]), numeric(1))
-put("irondef_del_elbo_gap_min", min(gap)); put("irondef_del_elbo_gap_max", max(gap)); put("irondef_fixed_kept_max", max(fx5$eff_rank))
-stopifnot(length(gap) == 15, gap > 0, round(range(gap)) == c(223, 532), max(fx5$eff_rank) == 7, names(e)[which.min(e)] == "2")
-# online Appendix D.1: convergence within 3,000 iterations of the fits of the three five-fold patterns
-cv5 <- function(m) as.logical(h5$converged[h5$method == m & !is.na(h5$rank)])
-al5 <- h5[h5$method == "ALS-EM" & !is.na(h5$rank), ]
-put("irondef_conv_evb", sum(cv5("EVBTOT"))); put("irondef_conv_als", sum(cv5("ALS-EM")))
-put("irondef_conv_als_r12", sum(as.logical(al5$converged) & al5$rank <= 2)); put("irondef_conv_del", sum(as.logical(au5$converged)))
-stopifnot(length(cv5("EVBTOT")) == 180, length(cv5("ALS-EM")) == 180, nrow(au5) == 15, got("irondef_conv_evb") == 178,
-          got("irondef_conv_als") == 29, got("irondef_conv_als_r12") == 25, got("irondef_conv_del") == 13)
-# online Appendix D.1: with 30,000 iterations ALS-EM at ranks 5-12 is higher still, above 2 and EVBTOT,
-# and deletion converges in all folds
-hk <- rd("hematology_cap.csv"); hk$cond <- paste(hk$pattern, hk$K)
+# pooled errors of deletion and of the CV ranks (the two 20% patterns)
+stopifnot(round(c(auto[c20, "rse"], cvm[[c20]], cva[[c20]]), 2) == c(0.27, 0.36, 0.38),
+          round(c(cvm[[v20]], cva[[v20]], base[v20, "LOCF"]), 2) == c(0.85, 1.20, 1.02))
+# 20% of the entries: EVBTOT's error falls up to rank 5, then levels off
+stopifnot(round(ec[c("1", "5")], 2) == c(0.66, 0.36), !is.unsorted(-ec[as.character(1:5)]),
+          max(abs(ec[num(names(ec)) > 5] - ec[["5"]])) < 0.01)
+# 50% and 80% of the entries: deletion below EVBTOT and ALS-EM even at the rank that is best in
+# each fit, chosen with the hidden entries
+best_fit <- function(cc, m) {
+  z <- h[h$cond == cc & h$method == m & !is.na(h$rank), ]
+  sum(tapply(z$sse, z$fold, min)) / sum(tapply(z$sst, z$fold, `[`, 1))
+}
+bf <- c(evb50 = best_fit(c50, "EVBTOT"), als50 = best_fit(c50, "ALS-EM"), evb80 = best_fit(c80, "EVBTOT"), als80 = best_fit(c80, "ALS-EM"))
+for (n in names(bf)) put(paste0("irondef_bestfit_", n), bf[[n]])
+stopifnot(round(bf, 2) == c(0.49, 0.51, 0.81, 0.84), auto[c50, "rse"] < bf[1:2], auto[c80, "rse"] < bf[3:4])
+# deletion keeps most of the 20 components when 20% is hidden and fewer when more entries are hidden
+kept <- lapply(split(as.numeric(ha$eff_rank), ha$cond), range)
+stopifnot(kept[[v20]][1] >= 15, kept[[c20]][1] >= 15, kept[[c50]] == c(7, 11), kept[[c80]] == c(2, 4))
+# so do the fixed-rank fits at rank 20
+hfx <- h[h$method == "EVBTOT" & !is.na(h$rank), ]
+kf20 <- with(hfx[hfx$rank == 20, ], lapply(split(as.numeric(eff_rank), cond), range))
+stopifnot(kf20[[c20]] == c(5, 6), kf20[[c50]] == c(3, 5), kf20[[c80]][2] <= 1)
+stopifnot(names(e)[which.min(e)] == "2")                            # whole visits: best at rank 2
+# online Appendix D.1: convergence within 3,000 iterations of the fixed-rank fits and of deletion
+cvg <- function(m) as.logical(h$converged[h$method == m & !is.na(h$rank)])
+hal <- h[h$method == "ALS-EM" & !is.na(h$rank), ]
+put("irondef_conv_evb", sum(cvg("EVBTOT"))); put("irondef_conv_als", sum(cvg("ALS-EM")))
+hal$ok <- as.logical(hal$converged); put("irondef_conv_del", sum(as.logical(ha$converged)))
+put("irondef_conv_als_to12", sum(hal$ok & hal$rank <= 12)); put("irondef_conv_als_r12", sum(hal$ok & hal$rank <= 2))
+put("irondef_conv_als_above12_c80", sum(hal$ok & hal$rank > 12 & hal$cond == c80))
+stopifnot(length(cvg("EVBTOT")) == 800, length(cvg("ALS-EM")) == 800, nrow(ha) == 40, got("irondef_conv_evb") == 800,
+          got("irondef_conv_als") == 140, got("irondef_conv_als_to12") == 64, got("irondef_conv_als_r12") == 61,
+          got("irondef_conv_als_above12_c80") == 76, sum(hal$ok & hal$rank > 12) == 76, got("irondef_conv_del") == 38)
+# online Appendix D.1: with 30,000 iterations ALS-EM at ranks 5-12 is higher still for whole visits and
+# 50% of the entries, and deletion converges in all fits
+hk <- rd("hematology_cap.csv"); hk$cond <- paste(hk$pattern, hk$h)
 capped <- function(cond) { z <- hk[hk$cond == cond & hk$method == "ALS-EM" & hk$rank >= 5, ]; by_pool(z, z$rank) }
 cap_del <- hk[hk$method == "EVB_AUTO", ]
-cap_v <- capped(v20); cap_6 <- capped(m6); R5 <- as.character(5:12)
-put("irondef_cap_als_v20_min", min(cap_v)); put("irondef_cap_als_v20_max", max(cap_v))
-put("irondef_cap_als_m6_min", min(cap_6)); put("irondef_cap_als_m6_max", max(cap_6))
-stopifnot(length(cap_v) == 8, length(cap_6) == 8, cap_v > 2, cap_6 > 2, cap_v[R5] > e[R5], cap_6[R5] > e6[R5], cap_v[R5] > al20[R5], cap_6[R5] > a6[R5],
-          round(c(min(cap_v), max(cap_v), min(cap_6), max(cap_6)), 1) == c(7.1, 44.3, 9.7, 53.9))
-# most of these fits still had not converged at the higher cap
+cap_v <- capped(v20); cap_5 <- capped(c50); R5 <- as.character(5:12)
+stopifnot(length(cap_v) == 8, length(cap_5) == 8, cap_v[R5] > al20[R5], cap_5[R5] > a50[R5])
 put("irondef_cap_del_v20", pool(cap_del[cap_del$cond == v20, ]))
-stopifnot(nrow(cap_del) == 15, as.logical(cap_del$converged), round(c(auto[v20, "rse"], got("irondef_cap_del_v20")), 2) == c(1.16, 1.34))
-# the final fits at the ranks chosen by cross-validation are the fixed-rank fits at those ranks
-hco <- rd("hematology_cv.csv")[rd("hematology_cv.csv")$stage == "outer" & rd("hematology_cv.csv")$K == 5, ]
-mm <- merge(hco[c("pattern", "fold", "method", "rank", "rse_hidden")], h5[!is.na(h5$rank), c("pattern", "fold", "method", "rank", "rse_hidden")],
-            by = c("pattern", "fold", "method", "rank"))
-stopifnot(nrow(mm) == 30, max(abs(mm$rse_hidden.x - mm$rse_hidden.y)) < 1e-12)
+stopifnot(nrow(cap_del) == 40, as.logical(cap_del$converged), round(c(auto[v20, "rse"], got("irondef_cap_del_v20")), 2) == c(1.15, 1.09))
+# the final fits at the ranks chosen by cross-validation are the fixed-rank fits at those ranks; all of
+# EVBTOT's converged, and seven of ALS-EM's for whole visits and one for single entries
+mm <- merge(hco[c("pattern", "h", "fold", "method", "rank", "rse_hidden")],
+            h[!is.na(h$rank), c("pattern", "h", "fold", "method", "rank", "rse_hidden", "converged")], by = c("pattern", "h", "fold", "method", "rank"))
+mv <- mm[mm$pattern == "visits", ]
+stopifnot(nrow(mm) == 40, max(abs(mm$rse_hidden.x - mm$rse_hidden.y)) < 1e-12,
+          as.logical(mm$converged[mm$method == "EVBTOT"]), sum(as.logical(mv$converged[mv$method == "ALS-EM"])) == 7,
+          sum(as.logical(mm$converged[mm$method == "ALS-EM"])) == 8)
 # Section 5.1: EVBTOT the most accurate for single entries (by deletion) and for whole visits
 # (at the rank chosen by CV), while deletion is above the visit mean for whole visits
 m1 <- c(base[c20, c("visit mean", "LOCF")], cvm[[c20]], cva[[c20]])
 m2 <- c(base[v20, c("visit mean", "LOCF")], auto[v20, "rse"], cva[[v20]])
 stopifnot(auto[c20, "rse"] < min(m1), cvm[[v20]] < min(m2), auto[v20, "rse"] > base[v20, "visit mean"])
-# Section 5.1: the 6-month visits at the ranks chosen by CV
-stopifnot(round(c(cvm[[m6]], cva[[m6]]), 2) == c(0.76, 0.75))
-# online Appendix D.1: deletion from working rank 10 against the fixed-rank fit at rank 10
-d10 <- hd[hd$K == 5 & hd$working_rank == 10, ]; f10 <- fx5[fx5$rank == 10, ]
+# Section 5.1: deletion from working rank 10 against the fixed-rank fit at rank 10
+d10 <- hd[hd$working_rank == 10, ]; f10 <- hfx[hfx$rank == 10, ]
 j10 <- match(paste(d10$cond, d10$fold), paste(f10$cond, f10$fold)); g10 <- d10$score - f10$score[j10]
-put("irondef_del10_elbo_gap_min", min(g10)); put("irondef_del10_elbo_gap_max", max(g10))
-stopifnot(nrow(d10) == 15, !anyNA(j10), g10 > 0, round(range(g10)) == c(117, 247), as.logical(d10$converged),
-          as.logical(f10$converged[j10]), d10$eff_rank == 10, range(f10$eff_rank[j10]) == c(5, 7))
-# whole visits: every final fit at the ranks chosen by CV converged (both methods)
-hcv_all <- rd("hematology_cv.csv")
-hv <- hcv_all[hcv_all$stage == "outer" & hcv_all$pattern == "visits" & hcv_all$K == 5, ]
-mv <- merge(hv[c("K", "fold", "method", "rank")], h[h$pattern == "visits" & !is.na(h$rank), c("K", "fold", "method", "rank", "converged")],
-            by = c("K", "fold", "method", "rank"))
-stopifnot(nrow(mv) == 10, as.logical(mv$converged))
+stopifnot(nrow(d10) == 40, !anyNA(j10), g10 > 0, d10$eff_rank > f10$eff_rank[j10], as.logical(d10$converged),
+          as.logical(f10$converged[j10]))
+# online Appendix D.1: the rank chosen for whole visits with five partitions into inner folds
+pv <- by2(seq_len(nrow(hcv)), hcv$method, hcv$partition, function(i) pool(hcv[i, ]))
+put("irondef_part_evb_min", min(pv["EVBTOT", ])); put("irondef_part_evb_max", max(pv["EVBTOT", ]))
+put("irondef_part_als_min", min(pv["ALS-EM", ])); put("irondef_part_als_max", max(pv["ALS-EM", ]))
+stopifnot(nrow(hcv) == 100, ncol(pv) == 5, round(range(pv["EVBTOT", ]), 2) == c(0.83, 0.85),
+          round(range(pv["ALS-EM", ]), 2) == c(0.86, 1.38), pv["EVBTOT", ] < pv["ALS-EM", ], pv[, "1"] == c(cva[[v20]], cvm[[v20]]))
 
 # amino acids: rank-3 fits, ALS-EM at ranks 4-10, deletion fits
 am3 <- am[am$rank == 3, ]
@@ -635,9 +649,9 @@ for (i in seq_along(ktab)) {
               if (i == 1) "--" else sprintf("$%s$ ($%.2f$)", dd, r[[3]][["se"]])))
 }
 
-cat("\nTable D1 rows (hematology: RSE on the hidden entries, pooled over the folds):\n")
+cat("\nTable D1 rows (hematology: RSE on the hidden entries, pooled over the ten fits):\n")
 hem <- rbind(`visit mean` = base[CB, "visit mean"], locf = base[CB, "LOCF"], del = auto[CB, "rse"], ecv = cvm[CB], acv = cva[CB])
-stopifnot(round(hem["del", c20], 2) == 0.29, round(hem["ecv", c20], 2) == 0.36, round(hem["acv", c20], 2) == 0.46,
-          round(hem["ecv", v20], 2) == 0.80, round(hem["acv", v20], 2) == 0.89, round(hem["locf", v20], 2) == 0.98)
+stopifnot(round(hem["del", c20], 2) == 0.27, round(hem["ecv", c20], 2) == 0.36, round(hem["acv", c20], 2) == 0.38,
+          round(hem["ecv", v20], 2) == 0.85, round(hem["acv", v20], 2) == 1.20, round(hem["locf", v20], 2) == 1.02)
 HL <- c(`visit mean` = "Visit mean", locf = "LOCF", del = "EVB-auto", ecv = "EVB-CV", acv = "ALS-CV")
-for (r in names(HL)) cat(sprintf("%s & %s \\\\\n", HL[[r]], paste(sprintf("$%.2f$", hem[r, ]), collapse = " & ")))
+for (r in names(HL)) cat(sprintf("%s & %s \\\\\n", HL[[r]], paste(ifelse(is.na(hem[r, ]), "--", sprintf("$%.2f$", hem[r, ])), collapse = " & ")))

@@ -25,7 +25,7 @@ Rscript code/sim_main.R merge out    # after all tasks
 | `sim_main.R` | 6400 | `sim_main.csv` | Section 4 |
 | `sim_search.R` | 800 | `sim_search.csv` | online Appendix C.3 |
 | `sim_time.R` | 60 | `sim_time.csv` | online Appendix B.2 |
-| `app_hematology.R` | 155 | `hematology*.csv` | Section 5.1, online Appendix D.1 |
+| `app_hematology.R` | 180 | `hematology*.csv` | Section 5.1, online Appendix D.1 |
 | `app_kinetic.R` | 650 | `kinetic*.csv` | Section 5.2, online Appendix D.2 |
 | `app_amino.R` | 25 | `amino*.csv` | online Appendix D.3 |
 

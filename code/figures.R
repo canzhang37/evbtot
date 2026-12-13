@@ -249,7 +249,7 @@ save_figure(OUT, "fig_jcgs_rank", 6.5, 3.9, 11, function() {
 cat("ok", OUT, "\n")
 
 
-## hematology and kinetic (fig_jcgs_apps), amino acids (fig_jcgs_amino),
+## hematology (fig_jcgs_apps), kinetic (fig_jcgs_kinetic), amino acids (fig_jcgs_amino),
 ## colours and markers as in the simulation figures
 EVB <- list(col = BLUE, pch = 21, ms = 4, lwd = 1.6)
 ALS <- list(col = ORANGE, pch = 22, ms = 4, lwd = 1.6)
@@ -274,7 +274,7 @@ amps <- lapply(c(REFERENCE = "REFERENCE", EVBTOT = "EVBTOT", `ALS-EM` = "ALS-EM"
   a / a[1]
 })
 
-# (d) kinetic: components above 1%, median over the folds
+# kinetic: components above 1%, median over the folds
 fits <- rd("kinetic_fit.csv")
 # EVBTOT keeps the start with the highest ELBO, the others the lowest loss
 first_of <- function(z, g, v) { z <- z[do.call(order, c(unname(as.list(z[g])), list(v), method = "radix")), ]; z[!duplicated(z[g]), ] }
@@ -283,50 +283,60 @@ best <- rbind(first_of(fe, c("fold", "rank"), -fe$score), first_of(fo, c("fold",
 effr <- tapply(best$eff_rank, list(best$rank, best$method), median)
 rk <- as.numeric(rownames(effr))
 
-# (a)-(c) hematology: RSE by working rank pooled over the five folds, visit mean and LOCF
+# hematology: RSE by working rank pooled over the ten fits, deletion from 20, visit mean and LOCF
 ir <- rd("hematology.csv")
 pool <- function(z) sum(z$sse) / sum(z$sst)
 
-X2 <- c(0.62, 3.84); W2 <- 2.42
-legend_args <- list(col = c(BLUE, ORANGE, AQUA, GRAY, GRAY), lty = c(rep("solid", 4), LTY[["--"]]),
-                    lwd = lw(c(1.6, 1.6, 1.6, 1.2, 1.2)), pch = c(21, 22, 24, NA, NA), pt.bg = c(BLUE, ORANGE, AQUA, NA, NA),
-                    pt.cex = c(mk(4, 21), mk(4, 22), mk(4.5, 24), 1, 1), pt.lwd = lw(c(1, 1, 1, 1, 1)))
-
-save_figure(OUT, "fig_jcgs_apps", 6.5, 4.94, 10, function() {
-  pats <- list(list("visits", 5, "(a) Hematology, whole visits", X2[1], 3.186),
-               list("cells", 5, "(b) Hematology, single entries", X2[2], 3.186),
-               list("month6", 5, "(c) Hematology, 6-month visit", X2[1], 0.977))
-  for (j in 1:3) {
-    p <- pats[[j]]
-    z <- ir[ir$pattern == p[[1]] & ir$K == p[[2]], ]
-    panel(p[[4]], p[[5]], W2, 1.52, c(0.45, 12.55), c(0.25, 16), log = "y")
-    gridlines(x = c(1, 4, 8, 12), y = c(0.3, 1, 3, 10), width = 0.5)
-    segments(0.45, 1, 12.55, 1, col = GRAY, lwd = lw(1.2))
-    locf <- pool(z[z$method == "LOCF", ])
-    segments(0.45, locf, 12.55, locf, col = GRAY, lwd = lw(1.2), lty = LTY[["--"]])
-    for (m in c("EVBTOT", "ALS-EM")) {
-      g <- sapply(split(z[z$method == m, ], z$rank[z$method == m]), pool)
-      draw_line(as.numeric(names(g)), g, if (m == "EVBTOT") EVB else ALS)
+# drawn on its own devices, since the panels are set by par(mfrow)
+draw_apps <- function() {
+  ink <- "#252729"; cols <- c("#216CC2", "#D45827", "#123F73", "#999997", "#575957"); styles <- c("solid", "solid", "12", "solid", "43")
+  pats <- list(list("visits", 2, "(a) Whole visits, 20%"), list("cells", 2, "(b) Single entries, 20%"),
+               list("cells", 5, "(c) Single entries, 50%"), list("cells", 8, "(d) Single entries, 80%"))
+  xt <- c(1, 5, 10, 15, 20); yt <- c(0.3, 1, 3, 10)
+  par(mfrow = c(2, 2), oma = c(3.9, 0.1, 0.2, 0.3), mar = c(2, 3.3, 1.7, 0.6), cex = 1, col.axis = ink, col.lab = ink, fg = ink,
+      mgp = c(1.8, 0.45, 0), tcl = -0.22, lend = "butt", ljoin = "round")
+  for (i in 1:4) {
+    z <- ir[ir$pattern == pats[[i]][[1]] & ir$h == pats[[i]][[2]], ]
+    plot(NA, xlim = c(0.45, 20.55), ylim = c(0.225, 13), log = "y", axes = FALSE, xaxs = "i", yaxs = "i", xlab = "", ylab = "")
+    abline(v = xt, h = yt, col = "#E5E5E2", lwd = 0.8)
+    for (k in c(4, 5, 3)) abline(h = pool(z[z$method == c(NA, NA, "EVB_AUTO", "visit mean", "LOCF")[k], ]), col = cols[k], lty = styles[k], lwd = 1.5)
+    for (j in 1:2) {
+      v <- z[z$method == c("EVBTOT", "ALS-EM")[j], ]
+      lines(1:20, sapply(split(v, v$rank), pool), type = "o", col = cols[j], bg = cols[j], pch = 20 + j, lwd = 1.45, cex = 0.56)
     }
-    spines(); ticks(1, c(1, 4, 8, 12), size = 9)
-    left <- p[[4]] == X2[1]
-    ticks(2, c(0.3, 1, 3, 10), if (left) c("0.3", "1", "3", "10") else FALSE, size = 9)
-    title_left(p[[3]])
-    axis_label(1, "Working rank", 1.6)
-    if (left) axis_label(2, "RSE, hidden entries", 1.6)
+    box(bty = "l", lwd = 0.85)
+    axis(1, at = xt, cex.axis = 0.94, lwd = 0, lwd.ticks = 0.85)
+    axis(1, at = setdiff(1:20, xt), labels = FALSE, tcl = -0.12, lwd = 0, lwd.ticks = 0.65)
+    axis(2, at = yt, labels = yt, las = 1, cex.axis = 0.94, lwd = 0, lwd.ticks = 0.85)
+    mtext(pats[[i]][[3]], 3, adj = 0, line = 0.46, cex = 1.04)
+    if (i %% 2 == 1) mtext("RSE, hidden entries", 2, line = 2.05, cex = 0.96)
+    if (i > 2) mtext("Working rank", 1, line = 1.85, cex = 0.96)
   }
+  par(fig = c(0, 1, 0, 0.096), oma = rep(0, 4), mar = rep(0, 4), new = TRUE, cex = 1)
+  plot.new()
+  legend("center", legend = c("EVBTOT", "ALS-EM", "EVB-auto", "Visit mean", "LOCF"), col = cols, lty = styles, pch = c(21, 22, NA, NA, NA),
+         pt.bg = cols, pt.cex = 0.66, lwd = 1.5, bty = "n", horiz = TRUE, cex = 0.95, x.intersp = 0.65)
+}
+dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
+grDevices::cairo_pdf(file.path(OUT, "fig_jcgs_apps.pdf"), 6.5, 4.94, family = "serif", pointsize = 10)
+draw_apps(); invisible(dev.off())
+grDevices::png(file.path(OUT, "fig_jcgs_apps.png"), 6.5, 4.94, units = "in", res = 200, type = "cairo", family = "serif", pointsize = 10)
+draw_apps(); invisible(dev.off())
 
-  panel(X2[2], 0.977, W2, 1.52, c(0.55, 10.45), c(0, 10.45))
+X2 <- c(0.62, 3.84); W2 <- 2.42
+
+# kinetic regression: components above 1% against the working rank, median over the folds
+save_figure(OUT, "fig_jcgs_kinetic", 3.8, 2.5, 10, function() {
+  panel(0.62, 0.86, 2.9, 1.52, c(0.55, 10.45), c(0, 10.45))
   gridlines(x = c(1, 4, 7, 10), y = seq(0, 10, 2), width = 0.5)
   draw_line(rk, effr[, "RIDGE"], RID); draw_line(rk, effr[, "ALS"], ALS); draw_line(rk, effr[, "EVBTOT"], EVB)
   segments(0.55, 2, 10.45, 2, col = GRAY, lty = LTY[[":"]], lwd = lw(1))
   text(10, 1.2, "expected rank 2", adj = c(1, 0), cex = 8.5 / 10, col = MUTED)
   spines(); ticks(1, c(1, 4, 7, 10), size = 9); ticks(2, seq(0, 10, 2), size = 9)
-  title_left("(d) Kinetic regression")
   axis_label(1, "Working rank", 1.6); axis_label(2, "Components above 1%", 1.9)
-
-  do.call(band_legend, c(list(0.5, 0.095, c("EVBTOT", "ALS-EM (a\u2013c), ALS (d)", "RIDGE", "visit mean", "LOCF"), 9.5, 3),
-                         legend_args))
+  band_legend(0.5, 0.125, c("EVBTOT", "ALS", "RIDGE"), 9.5, 3, colsep = 1.2, col = c(BLUE, ORANGE, AQUA), lty = "solid",
+              lwd = lw(1.6), pch = c(21, 22, 24), pt.bg = c(BLUE, ORANGE, AQUA),
+              pt.cex = c(mk(4, 21), mk(4, 22), mk(4.5, 24)), pt.lwd = lw(1))
 })
 
 save_figure(OUT, "fig_jcgs_amino", 6.5, 2.75, 10, function() {
